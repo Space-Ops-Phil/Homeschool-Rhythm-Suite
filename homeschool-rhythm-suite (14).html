@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rhythm Suite">
+<meta name="theme-color" content="#0d9488">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Rhythm Suite</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root { --safe-top: env(safe-area-inset-top); --safe-bottom: env(safe-area-inset-bottom); }
+  body { padding-top: var(--safe-top); padding-bottom: calc(64px + var(--safe-bottom)); }
+  .philosophy-card { transition: all 0.2s ease; }
+  .philosophy-card.selected { border-color: #0d9488; background-color: #f0fdfa; box-shadow: 0 0 0 2px #0d9488; }
+  .nav-tab { transition: all 0.15s; min-height: 44px; }
+  .nav-tab.active { background: #0d9488; color: white; }
+  .req-complete { background-color: #f0fdfa; border-color: #0d9488; }
+  .section { display: none; }
+  .section.active { display: block; }
+  .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: white; border-top: 1px solid #e7e5e4; padding-bottom: var(--safe-bottom); z-index: 40; }
+  button, select, input, textarea { font-size: 16px; }
+  @media (min-width: 768px) { body { padding-bottom: 0; } .bottom-nav { display: none; } }
+</style>
+</head>
+<body class="bg-stone-50 text-stone-800">
+<div class="max-w-6xl mx-auto p-4 md:p-8">
+  <header class="mb-4">
+    <h1 class="text-2xl md:text-4xl font-serif font-semibold text-teal-800">Rhythm Suite</h1>
+    <p class="text-stone-500 text-sm mt-1">Homeschool planner · curriculum · portfolio</p>
+  </header>
+
+  <!-- Navigation -->
+  <nav class="flex flex-wrap gap-2 mb-6 border-b border-stone-200 pb-3 hidden md:flex">
+    <button class="nav-tab active px-4 py-2 rounded-lg text-sm font-medium" data-section="rhythm">Rhythm Planner</button>
+    <button class="nav-tab px-4 py-2 rounded-lg text-sm font-medium bg-stone-100" data-section="advisor">Curriculum Fit Advisor</button>
+    <button class="nav-tab px-4 py-2 rounded-lg text-sm font-medium bg-stone-100" data-section="portfolio">Portfolio & Compliance</button>
+  </nav>
+
+  <!-- ========== RHYTHM PLANNER ========== -->
+  <div id="section-rhythm" class="section active">
+    <section class="mb-8">
+      <h2 class="text-xl font-semibold mb-3 text-teal-700">Philosophy Filter</h2>
+      <p class="text-sm text-stone-500 mb-4">Locks the tone of suggestions. You can override anything.</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="philosophy-grid">
+        <div class="philosophy-card p-4 border-2 border-stone-200 rounded-xl cursor-pointer bg-white" data-philo="classical">
+          <div class="font-semibold">Classical</div>
+          <div class="text-sm text-stone-500 mt-1">Trivium stages, short lessons, memory work, Latin option</div>
+        </div>
+        <div class="philosophy-card p-4 border-2 border-stone-200 rounded-xl cursor-pointer bg-white" data-philo="charlotte">
+          <div class="font-semibold">Charlotte Mason</div>
+          <div class="text-sm text-stone-500 mt-1">Living books, nature, narration, short focused lessons</div>
+        </div>
+        <div class="philosophy-card p-4 border-2 border-stone-200 rounded-xl cursor-pointer bg-white" data-philo="minimal">
+          <div class="font-semibold">Minimal / Eclectic</div>
+          <div class="text-sm text-stone-500 mt-1">Core skills + interest-led. Low decision load</div>
+        </div>
+        <div class="philosophy-card p-4 border-2 border-stone-200 rounded-xl cursor-pointer bg-white" data-philo="unschool">
+          <div class="font-semibold">Interest-Led</div>
+          <div class="text-sm text-stone-500 mt-1">Very light structure. Protects free time and exploration</div>
+        </div>
+      </div>
+      <div class="mt-6 p-4 bg-white rounded-xl border border-stone-200">
+        <label class="block text-sm font-medium text-stone-700 mb-2">Popular curriculum (optional refinement)</label>
+        <p class="text-xs text-stone-500 mb-3">Narrows suggestions. Or use the Curriculum Fit Advisor tab for guided matching.</p>
+        <select id="curriculum-select" class="w-full max-w-md border rounded-lg px-3 py-2 text-sm">
+          <option value="">None (philosophy only)</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="mb-8">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-xl font-semibold text-teal-700">Children</h2>
+        <button id="add-child" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Add Child</button>
+      </div>
+      <div id="children-list" class="space-y-3"></div>
+    </section>
+
+    <section class="mb-8">
+      <div class="flex flex-wrap gap-3 items-center mb-4">
+        <button id="generate" class="bg-teal-700 hover:bg-teal-800 text-white px-6 py-3 rounded-xl font-medium shadow-sm">Generate This Week's Rhythm</button>
+        <button id="reschedule" class="bg-stone-200 hover:bg-stone-300 text-stone-700 px-4 py-3 rounded-xl text-sm font-medium">Move Unfinished to Next Day</button>
+        <span id="status" class="text-sm text-stone-500"></span>
+      </div>
+      <div class="mb-4 p-4 bg-white rounded-xl border border-stone-200">
+        <p class="text-sm font-medium text-stone-700 mb-2">Include life rhythm blocks (shared across the family)</p>
+        <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          <label class="flex items-center gap-2"><input type="checkbox" class="life-cb" value="Breakfast / Morning meal" data-duration="30" checked> Meal time (breakfast)</label>
+          <label class="flex items-center gap-2"><input type="checkbox" class="life-cb" value="Lunch" data-duration="45" checked> Meal time (lunch)</label>
+          <label class="flex items-center gap-2"><input type="checkbox" class="life-cb" value="Snack" data-duration="15" checked> Snack</label>
+          <label class="flex items-center gap-2"><input type="checkbox" class="life-cb" value="Physical activity / Outdoor time" data-duration="45" checked> Physical activity</label>
+          <label class="flex items-center gap-2"><input type="checkbox" class="life-cb" value="Field trip / Site visit" data-duration="120"> Field trip / Site visit</label>
+          <label class="flex items-center gap-2"><input type="checkbox" class="life-cb" value="Fun / Free play" data-duration="60" checked> Fun / Free time</label>
+        </div>
+      </div>
+      <div class="mb-4 p-4 bg-white rounded-xl border border-stone-200">
+        <p class="text-sm font-medium text-stone-700 mb-3">Daily time window & default durations</p>
+        <div class="flex flex-wrap gap-4 items-end text-sm">
+          <div><label class="block text-xs text-stone-500 mb-1">Start</label><input type="time" id="day-start" value="08:00" class="border rounded px-2 py-1"></div>
+          <div><label class="block text-xs text-stone-500 mb-1">End</label><input type="time" id="day-end" value="15:00" class="border rounded px-2 py-1"></div>
+          <div><label class="block text-xs text-stone-500 mb-1">Shared lesson default (min)</label><input type="number" id="shared-duration" value="30" min="10" max="120" class="border rounded px-2 py-1 w-20"></div>
+          <div><label class="block text-xs text-stone-500 mb-1">Individual lesson default (min)</label><input type="number" id="individual-duration" value="25" min="10" max="90" class="border rounded px-2 py-1 w-20"></div>
+        </div>
+      </div>
+      <div id="weekly-legend" class="flex flex-wrap gap-4 mb-4 text-sm"></div>
+      <div class="flex justify-between items-center mb-3">
+        <div class="flex items-center gap-3">
+          <h2 class="text-lg font-semibold text-teal-700">Weekly Rhythm</h2>
+          <select id="rhythm-view" class="border rounded-lg px-3 py-1.5 text-sm"><option value="master">Master (all children)</option></select>
+        </div>
+        <div class="flex gap-2">
+          <button id="download-pdf-btn" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Download PDF</button>
+          <button id="add-event-btn" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Add Event</button>
+        </div>
+      </div>
+      <div id="print-area"><div id="calendar-container" class="bg-white rounded-xl border border-stone-200 overflow-hidden"><div id="weekly-view" class="overflow-x-auto"></div></div></div>
+    </section>
+
+    <section class="mb-8">
+      <div class="flex flex-wrap justify-between items-center mb-4 gap-3">
+        <div>
+          <h2 class="text-lg font-semibold text-teal-700">Academic Calendar</h2>
+          <p class="text-sm text-stone-500">Long-range view: school-aligned holidays and per-student academic milestones.</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <label class="text-sm text-stone-600">View for:</label>
+          <select id="academic-student-filter" class="border rounded-lg px-3 py-1.5 text-sm"><option value="all">All students</option></select>
+          <select id="academic-year" class="border rounded-lg px-3 py-1.5 text-sm">
+            <option value="2025">2025–26</option>
+            <option value="2026" selected>2026–27</option>
+            <option value="2027">2027–28</option>
+            <option value="2028">2028–29</option>
+            <option value="2029">2029–30</option>
+          </select>
+          <button id="add-academic-event" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-1.5 rounded-lg text-sm font-medium">+ Add Event</button>
+        </div>
+      </div>
+      <div id="academic-calendar" class="bg-white rounded-xl border border-stone-200 p-4 overflow-x-auto"></div>
+      <div id="academic-legend" class="flex flex-wrap gap-4 mt-3 text-xs text-stone-500"></div>
+    </section>
+
+    <section class="mb-8 bg-white rounded-xl p-5 border border-stone-200">
+      <h2 class="text-lg font-semibold text-teal-700 mb-2">Batch Decisions (do these once)</h2>
+      <p class="text-sm text-stone-500 mb-3">Park open questions here so they don’t drain the day. Review once a week.</p>
+      <textarea id="batch-notes" class="w-full border border-stone-300 rounded-lg p-3 text-sm" rows="3" placeholder="e.g. Which math program for the 8-year-old? Switch nature study book? Co-op sign-up deadline?"></textarea>
+    </section>
+  </div>
+
+  <!-- ========== CURRICULUM FIT ADVISOR ========== -->
+  <div id="section-advisor" class="section">
+    <section class="mb-8 bg-white rounded-xl border border-stone-200 p-5">
+      <h2 class="text-lg font-semibold text-teal-700 mb-4">Your Preferences</h2>
+      <div class="grid sm:grid-cols-2 gap-4 text-sm">
+        <div><label class="block text-xs text-stone-500 mb-1">Primary philosophy</label>
+          <select id="advisor-philosophy" class="w-full border rounded-lg px-3 py-2">
+            <option value="classical">Classical</option><option value="charlotte">Charlotte Mason</option>
+            <option value="eclectic">Eclectic / Mix</option><option value="traditional">Traditional / Textbook</option>
+            <option value="unschool">Interest-led / Unschooling</option>
+          </select></div>
+        <div><label class="block text-xs text-stone-500 mb-1">Faith preference</label>
+          <select id="advisor-faith" class="w-full border rounded-lg px-3 py-2">
+            <option value="any">Any</option><option value="christian">Christian</option><option value="secular">Secular / Neutral</option>
+          </select></div>
+        <div><label class="block text-xs text-stone-500 mb-1">Oldest child age</label>
+          <input type="number" id="advisor-age" value="10" min="4" max="18" class="w-full border rounded-lg px-3 py-2"></div>
+        <div><label class="block text-xs text-stone-500 mb-1">Budget (per year, family)</label>
+          <select id="advisor-budget" class="w-full border rounded-lg px-3 py-2">
+            <option value="low">Under $200</option><option value="mid">$200–600</option><option value="high">$600+</option>
+          </select></div>
+        <div><label class="block text-xs text-stone-500 mb-1">Parent time available</label>
+          <select id="advisor-time" class="w-full border rounded-lg px-3 py-2">
+            <option value="low">Minimal (open-and-go preferred)</option><option value="mid">Moderate</option><option value="high">Plenty of hands-on time</option>
+          </select></div>
+        <div><label class="block text-xs text-stone-500 mb-1">Multi-child?</label>
+          <select id="advisor-multichild" class="w-full border rounded-lg px-3 py-2">
+            <option value="yes">Yes — prefer shareable topics</option><option value="no">Single child</option>
+          </select></div>
+      </div>
+      <button id="advise" class="mt-4 bg-teal-700 hover:bg-teal-800 text-white px-5 py-2.5 rounded-lg text-sm font-medium">Get Suggestions</button>
+    </section>
+    <section class="mb-8">
+      <h2 class="text-lg font-semibold text-teal-700 mb-3">Suggested Fits</h2>
+      <div id="advisor-results" class="space-y-3"></div>
+    </section>
+  </div>
+
+  <!-- ========== PORTFOLIO & COMPLIANCE ========== -->
+  <div id="section-portfolio" class="section">
+    <section class="mb-8 grid md:grid-cols-2 gap-6">
+      <div class="bg-white rounded-xl border border-stone-200 p-5">
+        <h2 class="text-lg font-semibold text-teal-700 mb-3">Your State</h2>
+        <select id="state-select" class="w-full border rounded-lg px-3 py-2 mb-3">
+          <option value="TX">Texas (low regulation)</option><option value="FL">Florida (moderate)</option>
+          <option value="GA">Georgia (moderate)</option><option value="NC">North Carolina (moderate)</option>
+          <option value="AL">Alabama (low)</option><option value="PA">Pennsylvania (high)</option>
+          <option value="NY">New York (high)</option><option value="CA">California (low)</option>
+          <option value="VA">Virginia (moderate)</option>
+        </select>
+        <div id="state-summary" class="text-sm text-stone-600"></div>
+      </div>
+      <div class="bg-white rounded-xl border border-stone-200 p-5">
+        <h2 class="text-lg font-semibold text-teal-700 mb-3">Children (shared)</h2>
+        <div id="portfolio-children-list" class="space-y-2 text-sm"></div>
+        <p class="text-xs text-stone-400 mt-2">Managed in the Rhythm Planner tab.</p>
+      </div>
+    </section>
+    <section class="mb-8">
+      <h2 class="text-lg font-semibold text-teal-700 mb-3">Compliance Dashboard</h2>
+      <div id="compliance-dashboard" class="grid sm:grid-cols-2 gap-3"></div>
+    </section>
+    <section class="mb-8">
+      <h2 class="text-lg font-semibold text-teal-700 mb-3">Academic Progress & Gaps</h2>
+      <p class="text-sm text-stone-500 mb-4">Completed weekly events automatically become portfolio evidence. Gaps show standards with little or no recorded work.</p>
+      <div id="progress-overview" class="space-y-4"></div>
+    </section>
+    <section class="mb-8">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-lg font-semibold text-teal-700">Living Portfolio</h2>
+        <button id="add-entry" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg text-sm">+ Add Evidence</button>
+      </div>
+      <div class="flex gap-3 mb-4 text-sm">
+        <select id="filter-child" class="border rounded-lg px-3 py-1.5"><option value="all">All children</option></select>
+        <select id="filter-subject" class="border rounded-lg px-3 py-1.5"><option value="all">All subjects</option></select>
+      </div>
+      <div id="portfolio-list" class="space-y-3"></div>
+    </section>
+  </div>
+
+  <footer class="text-xs text-stone-400 mt-8 mb-4">Rhythm Suite. Data stays on this device.</footer>
+</div>
+
+<!-- Mobile bottom navigation -->
+<nav class="bottom-nav md:hidden">
+  <div class="flex justify-around">
+    <button class="nav-tab active flex-1 py-3 text-xs font-medium" data-section="rhythm">Rhythm</button>
+    <button class="nav-tab flex-1 py-3 text-xs font-medium" data-section="advisor">Advisor</button>
+    <button class="nav-tab flex-1 py-3 text-xs font-medium" data-section="portfolio">Portfolio</button>
+  </div>
+</nav>
+
+<!-- Modals (Event, Child, Entry) -->
+<div id="event-modal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
+  <div class="bg-white rounded-2xl p-6 w-full max-w-md">
+    <h3 class="text-lg font-semibold mb-4" id="event-modal-title">Add Event</h3>
+    <input id="event-title" class="w-full border rounded-lg p-2 mb-3" placeholder="Event title">
+    <div class="grid grid-cols-2 gap-3 mb-3">
+      <div><label class="text-xs text-stone-500">Day</label><select id="event-day" class="w-full border rounded-lg p-2"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option></select></div>
+      <div><label class="text-xs text-stone-500">Start</label><input type="time" id="event-start" class="w-full border rounded-lg p-2" value="09:00"></div>
+    </div>
+    <div class="mb-3"><label class="text-xs text-stone-500">Duration (minutes)</label><input type="number" id="event-duration" class="w-full border rounded-lg p-2" value="30" min="5" step="5"></div>
+    <div class="mb-4"><label class="text-xs text-stone-500">Type</label><select id="event-type" class="w-full border rounded-lg p-2"><option value="shared">Shared</option><option value="individual">Individual</option><option value="life">Life rhythm</option></select></div>
+    <div id="event-child-wrap" class="mb-4 hidden"><label class="text-xs text-stone-500">Child</label><select id="event-child" class="w-full border rounded-lg p-2"></select></div>
+    <div class="mb-4"><label class="flex items-center gap-2 text-sm"><input type="checkbox" id="event-done"> Mark as completed</label></div>
+    <div class="flex justify-between"><button id="delete-event" class="text-red-600 text-sm hidden">Delete</button><div class="flex gap-2 ml-auto"><button id="cancel-event" class="px-4 py-2 text-stone-600">Cancel</button><button id="save-event" class="bg-teal-600 text-white px-4 py-2 rounded-lg">Save</button></div></div>
+  </div>
+</div>
+<div id="modal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
+  <div class="bg-white rounded-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+    <h3 class="text-lg font-semibold mb-4">Add / Edit Child</h3>
+    <input id="child-name" class="w-full border rounded-lg p-2 mb-3" placeholder="Name">
+    <input id="child-age" type="number" class="w-full border rounded-lg p-2 mb-3" placeholder="Age">
+    <input id="child-grade" class="w-full border rounded-lg p-2 mb-3" placeholder="Grade or stage">
+    <div class="mb-3 flex items-center gap-3"><label class="text-sm font-medium text-stone-700">Child color</label><input type="color" id="child-color" value="#7c3aed" class="w-12 h-10 border rounded cursor-pointer"></div>
+    <div class="mb-3"><label class="block text-sm font-medium text-stone-700 mb-2">Learning Style Characteristics</label>
+      <div id="styles-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+        <label class="flex items-center gap-2"><input type="checkbox" value="Visual" class="style-cb"> Visual</label>
+        <label class="flex items-center gap-2"><input type="checkbox" value="Auditory" class="style-cb"> Auditory</label>
+        <label class="flex items-center gap-2"><input type="checkbox" value="Kinesthetic" class="style-cb"> Kinesthetic</label>
+        <label class="flex items-center gap-2"><input type="checkbox" value="Short lessons" class="style-cb"> Short lessons</label>
+        <label class="flex items-center gap-2"><input type="checkbox" value="Needs movement" class="style-cb"> Needs movement</label>
+        <label class="flex items-center gap-2"><input type="checkbox" value="Story-driven" class="style-cb"> Story-driven</label>
+      </div></div>
+    <textarea id="child-notes" class="w-full border rounded-lg p-2 mb-4" rows="2" placeholder="Additional notes"></textarea>
+    <div class="flex justify-end gap-2"><button id="cancel-modal" class="px-4 py-2 text-stone-600">Cancel</button><button id="save-child" class="bg-teal-600 text-white px-4 py-2 rounded-lg">Save</button></div>
+  </div>
+</div>
+<div id="academic-event-modal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
+  <div class="bg-white rounded-2xl p-6 w-full max-w-md">
+    <h3 class="text-lg font-semibold mb-4">Add Academic Event</h3>
+    <input id="acad-title" class="w-full border rounded-lg p-2 mb-3" placeholder="Event name (e.g. Portfolio review, Testing window)">
+    <div class="grid grid-cols-2 gap-3 mb-3">
+      <div>
+        <label class="text-xs text-stone-500">Date</label>
+        <input type="date" id="acad-date" class="w-full border rounded-lg p-2">
+      </div>
+      <div>
+        <label class="text-xs text-stone-500">Type</label>
+        <select id="acad-type" class="w-full border rounded-lg p-2">
+          <option value="milestone">Milestone</option>
+          <option value="holiday">Holiday</option>
+        </select>
+      </div>
+    </div>
+    <div class="mb-4">
+      <label class="text-xs text-stone-500">Student</label>
+      <select id="acad-student" class="w-full border rounded-lg p-2">
+        <option value="all">All students</option>
+      </select>
+    </div>
+    <div class="flex justify-between">
+      <button id="delete-acad" class="text-red-600 text-sm hidden">Delete</button>
+      <div class="flex gap-2 ml-auto">
+        <button id="cancel-acad" class="px-4 py-2 text-stone-600">Cancel</button>
+        <button id="save-acad" class="bg-teal-600 text-white px-4 py-2 rounded-lg">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="entry-modal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
+  <div class="bg-white rounded-2xl p-6 w-full max-w-md">
+    <h3 class="text-lg font-semibold mb-4">Add Portfolio Evidence</h3>
+    <input id="entry-title" class="w-full border rounded-lg p-2 mb-3" placeholder="What did they do?">
+    <div class="grid grid-cols-2 gap-3 mb-3">
+      <select id="entry-child" class="border rounded-lg p-2"></select>
+      <select id="entry-subject" class="border rounded-lg p-2"><option>Math</option><option>Language Arts</option><option>History</option><option>Science</option><option>Nature Study</option><option>Reading</option><option>Other</option></select>
+    </div>
+    <input type="date" id="entry-date" class="w-full border rounded-lg p-2 mb-3">
+    <textarea id="entry-notes" class="w-full border rounded-lg p-2 mb-3" rows="2" placeholder="Notes"></textarea>
+    <div class="flex justify-end gap-2"><button id="cancel-entry" class="px-4 py-2 text-stone-600">Cancel</button><button id="save-entry" class="bg-teal-600 text-white px-4 py-2 rounded-lg">Save</button></div>
+  </div>
+</div>
+
+<script>
+// ========== SHARED STATE ==========
+const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday'];
+let state = {
+  philosophy: 'charlotte',
+  curriculum: '',
+  children: [
+    { id: 1, name: 'Ava', age: 9, grade: '3rd / Grammar', notes: 'Loves nature and stories', styles: ['Nature-loving', 'Story-driven', 'Short lessons'], color: '#0d9488' },
+    { id: 2, name: 'Liam', age: 12, grade: '6th / Logic', notes: 'Strong in math, resists writing', styles: ['Visual', 'Thrives with routine'], color: '#7c3aed' }
+  ],
+  week: {},
+  batchNotes: '',
+  stateCode: 'FL',
+  entries: [],
+  completed: {},
+  academicEvents: []
+};
+
+function load() {
+  const saved = localStorage.getItem('homeschool-suite');
+  if (saved) { try { state = { ...state, ...JSON.parse(saved) }; } catch(e) {} }
+  if (!Array.isArray(state.children)) state.children = [];
+  if (!Array.isArray(state.entries)) state.entries = [];
+  if (!Array.isArray(state.academicEvents)) state.academicEvents = [];
+  document.getElementById('batch-notes').value = state.batchNotes || '';
+  document.getElementById('state-select').value = state.stateCode;
+  renderPhilosophy();
+  updateCurriculumOptions();
+  renderChildren();
+  renderAcademicCalendar();
+  renderPortfolio();
+  renderCompliance();
+  renderProgress();
+  updateFilters();
+  if (Object.keys(state.week).length) renderWeek();
+}
+function save() {
+  state.batchNotes = document.getElementById('batch-notes').value;
+  localStorage.setItem('homeschool-suite', JSON.stringify(state));
+}
+
+// ========== NAVIGATION ==========
+document.querySelectorAll('.nav-tab').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('.nav-tab').forEach(t => { t.classList.remove('active'); t.classList.add('bg-stone-100'); });
+    document.querySelectorAll(`.nav-tab[data-section="${tab.dataset.section}"]`).forEach(t => { t.classList.add('active'); t.classList.remove('bg-stone-100'); });
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.getElementById('section-' + tab.dataset.section).classList.add('active');
+    if (tab.dataset.section === 'portfolio') { renderPortfolio(); renderCompliance(); renderProgress(); updateFilters(); }
+    if (tab.dataset.section === 'advisor') document.getElementById('advise').click();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// ========== PHILOSOPHY & CURRICULUM ==========
+const CURRICULA = {
+  classical: [{ value: 'memoria', label: 'Memoria Press' }, { value: 'cc', label: 'Classical Conversations' }, { value: 'wttm', label: 'The Well-Trained Mind' }],
+  charlotte: [{ value: 'ambleside', label: 'Ambleside Online' }, { value: 'scm', label: 'Simply Charlotte Mason' }],
+  minimal: [{ value: 'mathusee', label: 'Math-U-See' }, { value: 'aar', label: 'All About Reading / Spelling' }, { value: 'khan', label: 'Khan Academy + library' }],
+  unschool: [{ value: 'interest', label: 'Interest-led / strewing' }, { value: 'none', label: 'No formal curriculum' }]
+};
+const PHILOSOPHIES = {
+  classical: { name: 'Classical', topics: ['Memory work / recitation', 'History / timeline', 'Science / nature observation'], skills: ['Math (level-appropriate)', 'Language arts / writing', 'Reading'] },
+  charlotte: { name: 'Charlotte Mason', topics: ['Nature study / outdoor time', 'Living book read-aloud', 'Picture study'], skills: ['Math', 'Copywork / dictation', 'Narration'] },
+  minimal: { name: 'Minimal / Eclectic', topics: ['Family read-aloud', 'Project or hands-on block'], skills: ['Math practice', 'Reading / writing practice'] },
+  unschool: { name: 'Interest-Led', topics: ['Open exploration block', 'Family conversation'], skills: ['Child-chosen deep dive'] }
+};
+
+function updateCurriculumOptions() {
+  const sel = document.getElementById('curriculum-select');
+  const list = CURRICULA[state.philosophy] || [];
+  sel.innerHTML = '<option value="">None (philosophy only)</option>' + list.map(c => `<option value="${c.value}">${c.label}</option>`).join('');
+  if ([...sel.options].some(o => o.value === state.curriculum)) sel.value = state.curriculum;
+}
+document.getElementById('curriculum-select').onchange = () => { state.curriculum = document.getElementById('curriculum-select').value; save(); };
+document.getElementById('philosophy-grid').addEventListener('click', e => {
+  const card = e.target.closest('.philosophy-card');
+  if (!card) return;
+  state.philosophy = card.dataset.philo;
+  save(); renderPhilosophy(); updateCurriculumOptions();
+});
+function renderPhilosophy() {
+  document.querySelectorAll('.philosophy-card').forEach(card => {
+    card.classList.toggle('selected', card.dataset.philo === state.philosophy);
+    card.classList.toggle('border-teal-500', card.dataset.philo === state.philosophy);
+  });
+}
+
+// ========== CHILDREN ==========
+function renderChildren() {
+  const list = document.getElementById('children-list');
+  list.innerHTML = state.children.map(c => `
+    <div class="flex items-center justify-between bg-white p-3 rounded-lg border border-stone-200">
+      <div class="flex items-start gap-3">
+        <span class="mt-1 w-4 h-4 rounded-full" style="background-color: ${c.color || '#7c3aed'}"></span>
+        <div><span class="font-medium">${c.name}</span><span class="text-sm text-stone-500 ml-2">${c.age} yrs · ${c.grade || ''}</span>
+        ${c.styles?.length ? `<div class="text-xs text-teal-700 mt-1">${c.styles.join(' · ')}</div>` : ''}</div>
+      </div>
+      <div class="flex gap-3">
+        <button class="edit-child text-teal-600 text-sm" data-id="${c.id}">Edit</button>
+        <button class="remove-child text-stone-400 hover:text-red-500 text-sm" data-id="${c.id}">Remove</button>
+      </div>
+    </div>
+  `).join('') || '<p class="text-stone-400 text-sm">Add at least one child.</p>';
+  document.getElementById('portfolio-children-list').innerHTML = state.children.map(c => `<div class="bg-stone-50 rounded px-3 py-1.5">${c.name} (${c.age})</div>`).join('') || '<p class="text-stone-400 text-xs">No children yet.</p>';
+  updateRhythmViewOptions();
+  updateStudentFilter();
+  updateLegends();
+}
+document.getElementById('children-list').addEventListener('click', e => {
+  const edit = e.target.closest('.edit-child');
+  const rem = e.target.closest('.remove-child');
+  if (edit) { const c = state.children.find(x => x.id === Number(edit.dataset.id)); if (c) openChildModal(c); }
+  if (rem) { state.children = state.children.filter(c => c.id !== Number(rem.dataset.id)); save(); renderChildren(); renderAcademicCalendar(); }
+});
+let editingChildId = null;
+function openChildModal(child) {
+  editingChildId = child ? child.id : null;
+  document.getElementById('child-name').value = child?.name || '';
+  document.getElementById('child-age').value = child?.age || '';
+  document.getElementById('child-grade').value = child?.grade || '';
+  document.getElementById('child-notes').value = child?.notes || '';
+  document.getElementById('child-color').value = child?.color || '#7c3aed';
+  document.querySelectorAll('.style-cb').forEach(cb => cb.checked = child?.styles?.includes(cb.value) || false);
+  document.getElementById('modal').classList.remove('hidden');
+}
+document.getElementById('add-child').onclick = () => openChildModal(null);
+document.getElementById('cancel-modal').onclick = () => document.getElementById('modal').classList.add('hidden');
+document.getElementById('save-child').onclick = () => {
+  const name = document.getElementById('child-name').value.trim();
+  if (!name) return alert('Name required');
+  const data = { name, age: parseInt(document.getElementById('child-age').value) || 0, grade: document.getElementById('child-grade').value.trim(), notes: document.getElementById('child-notes').value.trim(), color: document.getElementById('child-color').value, styles: Array.from(document.querySelectorAll('.style-cb:checked')).map(cb => cb.value) };
+  if (editingChildId) { const i = state.children.findIndex(c => c.id === editingChildId); if (i >= 0) state.children[i] = { ...state.children[i], ...data }; }
+  else state.children.push({ id: Date.now(), ...data });
+  document.getElementById('modal').classList.add('hidden');
+  save(); renderChildren(); renderAcademicCalendar(); updateFilters();
+};
+
+// ========== GENERATE & WEEK ==========
+function timeToMinutes(t) { const [h, m] = (t || '00:00').split(':').map(Number); return h * 60 + m; }
+function minutesToTime(mins) { const h = Math.floor(mins / 60) % 24; const m = mins % 60; return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`; }
+
+document.getElementById('generate').onclick = () => {
+  try {
+    if (!state.children.length) return alert('Add at least one child first.');
+    const ph = PHILOSOPHIES[state.philosophy] || PHILOSOPHIES.charlotte;
+    const curricTag = state.curriculum ? ` (${document.getElementById('curriculum-select').selectedOptions[0]?.text || ''})` : '';
+    const selectedLife = Array.from(document.querySelectorAll('.life-cb:checked'));
+    const startTime = document.getElementById('day-start').value || '08:00';
+    const sharedDur = parseInt(document.getElementById('shared-duration').value) || 30;
+    const individualDur = parseInt(document.getElementById('individual-duration').value) || 25;
+    const dayStartMin = timeToMinutes(startTime);
+    const preferredOffsets = { 'Breakfast / Morning meal': 0, 'Snack': 120, 'Lunch': 240, 'Physical activity / Outdoor time': 285, 'Fun / Free play': 360, 'Field trip / Site visit': 90 };
+    state.week = {};
+    DAYS.forEach(day => {
+      const blocks = [];
+      selectedLife.forEach(cb => {
+        const label = cb.value;
+        blocks.push({ id: Math.floor(Date.now() + Math.random() * 10000), text: label, type: 'life', duration: parseInt(cb.dataset.duration) || 30, start: minutesToTime(dayStartMin + (preferredOffsets[label] || 60)), done: false });
+      });
+      const academic = [];
+      (ph.topics || []).forEach((item, i) => { if (Math.random() > 0.35 || i < 2) academic.push({ id: Math.floor(Date.now() + Math.random() * 10000), text: item + curricTag, type: 'shared', category: 'topic', duration: sharedDur, priority: 1, done: false }); });
+      const sortedChildren = [...state.children].sort((a, b) => (a.age || 0) - (b.age || 0));
+      sortedChildren.forEach((child, idx) => {
+        const isYounger = idx < sortedChildren.length / 2;
+        (ph.skills || []).forEach(item => {
+          if (Math.random() > 0.4) academic.push({ id: Math.floor(Date.now() + Math.random() * 10000), text: `${item}${curricTag} — ${child.name}`, type: 'individual', category: 'skill', child: child.name, color: child.color || '#7c3aed', duration: individualDur, priority: isYounger ? 2 : 3, done: false });
+        });
+      });
+      academic.sort((a, b) => (a.priority || 2) - (b.priority || 2));
+      const lifeBlocks = blocks.filter(b => b.type === 'life').sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
+      let cursor = dayStartMin, ai = 0;
+      lifeBlocks.forEach(life => {
+        const lifeStart = timeToMinutes(life.start);
+        while (ai < academic.length && cursor + academic[ai].duration <= lifeStart) { academic[ai].start = minutesToTime(cursor); blocks.push(academic[ai]); cursor += academic[ai].duration; ai++; }
+        cursor = Math.max(cursor, lifeStart + life.duration);
+      });
+      while (ai < academic.length) { academic[ai].start = minutesToTime(cursor); blocks.push(academic[ai]); cursor += academic[ai].duration; ai++; }
+      blocks.sort((a, b) => timeToMinutes(a.start || '00:00') - timeToMinutes(b.start || '00:00'));
+      state.week[day] = blocks;
+    });
+    document.getElementById('status').textContent = `Generated for ${ph.name}${curricTag}. Younger children finish earlier.`;
+    save();
+    renderWeek();
+  } catch (err) {
+    console.error(err);
+    alert('Could not generate the weekly rhythm. Please try again.');
+  }
+};
+
+function layoutOverlappingBlocks(blocks) {
+  const sorted = blocks.slice().sort((a, b) => timeToMinutes(a.start || '00:00') - timeToMinutes(b.start || '00:00'));
+  const columns = []; const positioned = [];
+  sorted.forEach(b => {
+    const start = timeToMinutes(b.start || '00:00'); const end = start + (b.duration || 30);
+    let col = 0; while (col < columns.length && columns[col] > start) col++;
+    if (col === columns.length) columns.push(end); else columns[col] = end;
+    positioned.push({ ...b, col, end });
+  });
+  positioned.forEach(b => {
+    const overlapping = positioned.filter(o => timeToMinutes(o.start || '00:00') < b.end && o.end > timeToMinutes(b.start || '00:00'));
+    b.totalCols = Math.max(...overlapping.map(o => o.col), 0) + 1;
+  });
+  return positioned;
+}
+
+function renderWeek() {
+  const view = document.getElementById('weekly-view');
+  if (!view) return;
+  const viewFilter = document.getElementById('rhythm-view')?.value || 'master';
+  let minStart = timeToMinutes(document.getElementById('day-start')?.value || '08:00');
+  let maxEnd = timeToMinutes(document.getElementById('day-end')?.value || '15:00');
+  DAYS.forEach(day => (state.week[day] || []).forEach(b => { const s = timeToMinutes(b.start || '08:00'); const e = s + (b.duration || 30); if (s < minStart) minStart = s; if (e > maxEnd) maxEnd = e; }));
+  minStart = Math.max(0, minStart - 30); maxEnd = Math.min(24 * 60, maxEnd + 30);
+  const totalMin = Math.max(120, maxEnd - minStart); const pxPerMin = 1.4; const height = totalMin * pxPerMin;
+  let html = `<div class="flex min-w-[800px]" style="height:${height + 36}px">`;
+  html += `<div class="w-16 flex-shrink-0 border-r border-stone-200 relative text-xs text-stone-400 bg-stone-50">`;
+  for (let m = 0; m <= totalMin; m += 60) html += `<div class="absolute right-1" style="top:${m * pxPerMin + 32}px">${minutesToTime(minStart + m)}</div>`;
+  html += `</div>`;
+  DAYS.forEach(day => {
+    html += `<div class="flex-1 border-r border-stone-100 relative bg-white" style="height:${height}px">`;
+    html += `<div class="absolute top-0 left-0 right-0 h-8 flex items-center justify-center font-semibold text-sm text-teal-800 bg-stone-50 border-b z-10">${day}</div>`;
+    let blocks = (state.week[day] || []).slice();
+    if (viewFilter !== 'master') blocks = blocks.filter(b => b.type !== 'individual' || b.child === viewFilter);
+    const positioned = layoutOverlappingBlocks(blocks);
+    positioned.forEach(b => {
+      const top = Math.max(32, (timeToMinutes(b.start || '08:00') - minStart) * pxPerMin + 32);
+      const h = Math.max(22, (b.duration || 30) * pxPerMin - 2);
+      const totalCols = b.totalCols || 1;
+      const widthPct = 100 / totalCols;
+      const leftPct = (b.col || 0) * widthPct;
+      let borderColor = '#0d9488'; let bgStyle = 'background-color: #f0fdfa;';
+      if (b.type === 'individual') { borderColor = b.color || '#7c3aed'; bgStyle = `background-color: ${borderColor}22;`; }
+      else if (b.type === 'life') { borderColor = '#f59e0b'; bgStyle = 'background-color: #fffbeb;'; }
+      html += `<div class="absolute rounded text-xs p-1 overflow-hidden cursor-pointer event-block shadow-sm ${b.done ? 'opacity-50 line-through' : ''}" style="top:${top}px; height:${h}px; left:calc(${leftPct}% + 2px); width:calc(${widthPct}% - 4px); border-left: 3px solid ${borderColor}; ${bgStyle}" data-day="${day}" data-id="${b.id}"><div class="font-medium truncate leading-tight">${b.text}</div><div class="text-[10px] text-stone-500">${b.start || ''} · ${b.duration || 30}m</div></div>`;
+    });
+    html += `</div>`;
+  });
+  html += `</div>`;
+  view.innerHTML = html;
+}
+
+function updateRhythmViewOptions() {
+  const sel = document.getElementById('rhythm-view');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="master">Master (all children)</option>' + state.children.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+document.getElementById('rhythm-view').onchange = renderWeek;
+
+function updateLegends() {
+  document.getElementById('weekly-legend').innerHTML = `
+    <div class="flex items-center gap-2"><span class="w-4 h-4 rounded border-l-4 border-teal-600 bg-teal-50"></span><span>Topic (shared)</span></div>
+    <div class="flex items-center gap-2"><span class="w-4 h-4 rounded border-l-4 border-amber-500 bg-amber-50"></span><span>Life rhythm</span></div>
+    ${state.children.map(c => `<div class="flex items-center gap-2"><span class="w-4 h-4 rounded border-l-4" style="border-color:${c.color || '#7c3aed'}; background-color:${c.color || '#7c3aed'}18;"></span><span>${c.name}</span></div>`).join('')}
+  `;
+  document.getElementById('academic-legend').innerHTML = `
+    <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded border-l-4 border-amber-500 bg-amber-50"></span> Holidays</div>
+    <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded border-l-4 border-teal-600 bg-teal-50"></span> Shared milestones</div>
+    ${state.children.map(c => `<div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded border-l-4" style="border-color:${c.color || '#7c3aed'}; background:${c.color || '#7c3aed'}18;"></span>${c.name}</div>`).join('')}
+  `;
+}
+function updateStudentFilter() {
+  const sel = document.getElementById('academic-student-filter');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="all">All students</option>' + state.children.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+
+// Event modal & interactions
+let editingEvent = null;
+
+document.getElementById('add-event-btn').onclick = () => openEventModal(null);
+
+// Click on an event opens the editor (only if not a drag)
+document.getElementById('weekly-view').addEventListener('click', e => {
+  if (dragState && dragState.moved) return; // ignore click after a drag
+  const el = e.target.closest('.event-block');
+  if (!el) return;
+  const day = el.dataset.day;
+  const id = Number(el.dataset.id);
+  const block = state.week[day]?.find(b => b.id === id);
+  if (block) openEventModal(block, day);
+});
+
+function openEventModal(block, day) {
+  editingEvent = block ? { ...block, day } : null;
+  document.getElementById('event-modal-title').textContent = block ? 'Edit Event' : 'Add Event';
+  document.getElementById('event-title').value = block?.text || '';
+  document.getElementById('event-day').value = day || 'Monday';
+  document.getElementById('event-start').value = block?.start || '09:00';
+  document.getElementById('event-duration').value = block?.duration || 30;
+  document.getElementById('event-type').value = block?.type || 'shared';
+  document.getElementById('event-done').checked = !!block?.done;
+  document.getElementById('delete-event').classList.toggle('hidden', !block);
+
+  const childSel = document.getElementById('event-child');
+  childSel.innerHTML = state.children.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+  document.getElementById('event-child-wrap').classList.toggle('hidden', document.getElementById('event-type').value !== 'individual');
+  if (block?.child) childSel.value = block.child;
+
+  document.getElementById('event-modal').classList.remove('hidden');
+}
+
+document.getElementById('event-type').onchange = () => {
+  document.getElementById('event-child-wrap').classList.toggle('hidden', document.getElementById('event-type').value !== 'individual');
+};
+
+document.getElementById('cancel-event').onclick = () => document.getElementById('event-modal').classList.add('hidden');
+
+document.getElementById('save-event').onclick = () => {
+  try {
+    const title = document.getElementById('event-title').value.trim();
+    if (!title) return alert('Title required');
+    const day = document.getElementById('event-day').value;
+    const start = document.getElementById('event-start').value;
+    const duration = parseInt(document.getElementById('event-duration').value) || 30;
+    const type = document.getElementById('event-type').value;
+    const childName = type === 'individual' ? document.getElementById('event-child').value : null;
+    const child = state.children.find(c => c.name === childName);
+    const wasDone = editingEvent?.done || false;
+    const isDone = document.getElementById('event-done').checked;
+
+    const newId = editingEvent?.id || Math.floor(Date.now() + Math.random() * 1000);
+    const newBlock = {
+      id: newId,
+      text: title,
+      type,
+      start,
+      duration,
+      child: childName,
+      color: child?.color || null,
+      done: isDone
+    };
+
+    if (!state.week[day]) state.week[day] = [];
+    if (editingEvent && editingEvent.id) {
+      const oldDay = editingEvent.day;
+      if (state.week[oldDay]) {
+        state.week[oldDay] = state.week[oldDay].filter(b => b.id !== editingEvent.id);
+      }
+    }
+    state.week[day].push(newBlock);
+    state.week[day].sort((a, b) => timeToMinutes(a.start || '00:00') - timeToMinutes(b.start || '00:00'));
+
+    // If newly marked complete, record as portfolio evidence
+    if (isDone && !wasDone) {
+      const subject = inferSubject(title);
+      const targetChildren = type === 'individual' && childName ? [childName] : state.children.map(c => c.name);
+      targetChildren.forEach(name => {
+        state.entries.push({
+          id: Date.now() + Math.random(),
+          title: title,
+          child: name,
+          subject: subject,
+          date: new Date().toISOString().slice(0, 10),
+          notes: `Completed on weekly rhythm (${day} ${start}).`,
+          source: 'rhythm',
+          eventId: newId
+        });
+      });
+    }
+
+    document.getElementById('event-modal').classList.add('hidden');
+    save();
+    renderWeek();
+    renderPortfolio();
+    renderProgress();
+  } catch (err) {
+    console.error(err);
+    alert('Could not save event. Please try again.');
+  }
+};
+
+document.getElementById('delete-event').onclick = () => {
+  if (!editingEvent) return;
+  const day = editingEvent.day;
+  state.week[day] = (state.week[day] || []).filter(b => b.id !== editingEvent.id);
+  document.getElementById('event-modal').classList.add('hidden');
+  save();
+  renderWeek();
+};
+document.getElementById('reschedule').onclick = () => {
+  for (let i = 0; i < DAYS.length - 1; i++) {
+    const today = DAYS[i], next = DAYS[i + 1];
+    const unfinished = (state.week[today] || []).filter(b => !b.done);
+    state.week[today] = (state.week[today] || []).filter(b => b.done);
+    state.week[next] = [...(state.week[next] || []), ...unfinished];
+  }
+  save(); renderWeek();
+  document.getElementById('status').textContent = 'Unfinished items moved forward.';
+};
+
+// Drag and drop with live preview
+let dragState = null, ghostEl = null, previewTimer = null;
+
+function clearDragVisuals() {
+  if (ghostEl) { ghostEl.remove(); ghostEl = null; }
+  if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
+  const view = document.getElementById('weekly-view');
+  if (view) view.querySelectorAll('.flex-1').forEach(c => c.style.backgroundColor = '');
+}
+
+function getDropTarget(e) {
+  const view = document.getElementById('weekly-view');
+  const dayCols = view.querySelectorAll('.flex-1');
+  let targetDay = null, targetStartMin = null;
+  dayCols.forEach((col, idx) => {
+    const r = col.getBoundingClientRect();
+    if (e.clientX >= r.left && e.clientX <= r.right) {
+      targetDay = DAYS[idx];
+      const relY = e.clientY - r.top - 32;
+      const minStart = timeToMinutes(document.getElementById('day-start')?.value || '08:00');
+      targetStartMin = Math.round((minStart + Math.max(0, relY / 1.4)) / 5) * 5;
+    }
+  });
+  return { targetDay, targetStartMin };
+}
+
+document.getElementById('weekly-view').addEventListener('mousedown', e => {
+  const el = e.target.closest('.event-block');
+  if (!el || e.button !== 0) return;
+  // Do not call preventDefault — it can suppress the click in Chrome
+  const day = el.dataset.day, id = Number(el.dataset.id);
+  const block = state.week[day]?.find(b => b.id === id);
+  if (!block) return;
+  const rect = el.getBoundingClientRect();
+  dragState = {
+    id, originalDay: day, block, el,
+    startX: e.clientX, startY: e.clientY,
+    offsetX: e.clientX - rect.left, offsetY: e.clientY - rect.top,
+    moved: false,
+    originalState: JSON.parse(JSON.stringify(state.week))
+  };
+});
+
+document.addEventListener('mousemove', e => {
+  if (!dragState) return;
+  const dx = e.clientX - dragState.startX, dy = e.clientY - dragState.startY;
+  if (!dragState.moved && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+    dragState.moved = true;
+    const el = dragState.el;
+    const rect = el.getBoundingClientRect();
+    ghostEl = el.cloneNode(true);
+    Object.assign(ghostEl.style, {
+      position: 'fixed', left: rect.left + 'px', top: rect.top + 'px',
+      width: rect.width + 'px', height: rect.height + 'px',
+      pointerEvents: 'none', zIndex: '1000', opacity: '0.9',
+      boxShadow: '0 8px 24px rgba(0,0,0,0.2)', transform: 'scale(1.03)'
+    });
+    document.body.appendChild(ghostEl);
+    el.style.opacity = '0.3';
+    document.body.style.cursor = 'grabbing';
+    document.body.style.userSelect = 'none';
+  }
+  if (!dragState.moved || !ghostEl) return;
+
+  ghostEl.style.left = (e.clientX - dragState.offsetX) + 'px';
+  ghostEl.style.top = (e.clientY - dragState.offsetY) + 'px';
+
+  const { targetDay, targetStartMin } = getDropTarget(e);
+  if (!targetDay || targetStartMin == null) return;
+
+  if (previewTimer) clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => {
+    if (!dragState) return;
+    const previewWeek = JSON.parse(JSON.stringify(dragState.originalState));
+    const srcDay = dragState.originalDay;
+    const blk = previewWeek[srcDay]?.find(b => b.id === dragState.id);
+    if (blk) {
+      if (srcDay !== targetDay) {
+        previewWeek[srcDay] = previewWeek[srcDay].filter(b => b.id !== dragState.id);
+        if (!previewWeek[targetDay]) previewWeek[targetDay] = [];
+        previewWeek[targetDay].push(blk);
+      }
+      blk.start = minutesToTime(targetStartMin);
+      if (previewWeek[targetDay]) {
+        previewWeek[targetDay].sort((a, b) => timeToMinutes(a.start || '00:00') - timeToMinutes(b.start || '00:00'));
+      }
+    }
+    const saved = state.week;
+    state.week = previewWeek;
+    renderWeek();
+    state.week = saved;
+    const newEl = document.querySelector(`[data-id="${dragState.id}"]`);
+    if (newEl) newEl.style.opacity = '0.3';
+  }, 40);
+});
+
+document.addEventListener('mouseup', e => {
+  if (!dragState) return;
+  const { id, originalDay, block, moved, originalState } = dragState;
+  clearDragVisuals();
+  document.body.style.cursor = '';
+  document.body.style.userSelect = '';
+
+  if (!moved) {
+    // Clean click — open the editor
+    state.week = originalState;
+    renderWeek();
+    openEventModal(block, originalDay);
+    dragState = null;
+    return;
+  }
+
+  const { targetDay, targetStartMin } = getDropTarget(e);
+  if (targetDay && targetStartMin != null) {
+    if (!state.week[targetDay]) state.week[targetDay] = [];
+    if (originalDay !== targetDay) {
+      state.week[originalDay] = (state.week[originalDay] || []).filter(b => b.id !== id);
+    }
+    block.start = minutesToTime(targetStartMin);
+    if (originalDay !== targetDay) state.week[targetDay].push(block);
+    state.week[targetDay].sort((a, b) => timeToMinutes(a.start || '00:00') - timeToMinutes(b.start || '00:00'));
+    save();
+  } else {
+    state.week = originalState;
+  }
+  renderWeek();
+  dragState = null;
+});
+
+// PDF
+document.getElementById('download-pdf-btn').onclick = () => {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = 32;
+  const viewValue = document.getElementById('rhythm-view')?.value || 'master';
+  const viewTitle = viewValue === 'master' ? 'Master' : viewValue;
+
+  // Header
+  doc.setFontSize(16); doc.setFont(undefined, 'bold'); doc.setTextColor(13, 148, 136);
+  doc.text(`${viewTitle} Weekly Rhythm`, margin, 36);
+  doc.setFontSize(9); doc.setFont(undefined, 'normal'); doc.setTextColor(100);
+  doc.text(`Generated ${new Date().toLocaleDateString()}`, margin, 50);
+
+  // Layout constants
+  const gridTop = 70;
+  const gridBottom = pageH - 36;
+  const timeGutter = 44;
+  const dayWidth = (pageW - margin * 2 - timeGutter) / 5;
+  const minStart = timeToMinutes(document.getElementById('day-start')?.value || '08:00');
+  const maxEnd = timeToMinutes(document.getElementById('day-end')?.value || '15:00');
+  const totalMin = Math.max(60, maxEnd - minStart);
+  const pxPerMin = (gridBottom - gridTop) / totalMin;
+
+  // Time labels
+  doc.setFontSize(7); doc.setTextColor(140);
+  for (let m = 0; m <= totalMin; m += 60) {
+    const y = gridTop + m * pxPerMin;
+    doc.text(minutesToTime(minStart + m), margin + 2, y + 3);
+    doc.setDrawColor(230); doc.setLineWidth(0.3);
+    doc.line(margin + timeGutter, y, pageW - margin, y);
+  }
+
+  // Day headers and columns
+  DAYS.forEach((day, i) => {
+    const x = margin + timeGutter + i * dayWidth;
+    doc.setFillColor(248, 250, 249);
+    doc.rect(x, gridTop - 18, dayWidth, 16, 'F');
+    doc.setFontSize(8); doc.setFont(undefined, 'bold'); doc.setTextColor(13, 148, 136);
+    doc.text(day, x + dayWidth / 2, gridTop - 6, { align: 'center' });
+    doc.setDrawColor(220); doc.line(x, gridTop, x, gridBottom);
+  });
+  doc.line(margin + timeGutter + 5 * dayWidth, gridTop, margin + timeGutter + 5 * dayWidth, gridBottom);
+
+  // Events
+  DAYS.forEach((day, dayIdx) => {
+    let blocks = (state.week[day] || []).slice();
+    if (viewValue !== 'master') blocks = blocks.filter(b => b.type !== 'individual' || b.child === viewValue);
+    const positioned = layoutOverlappingBlocks(blocks);
+    positioned.forEach(b => {
+      const startMin = timeToMinutes(b.start || '08:00');
+      const top = gridTop + (startMin - minStart) * pxPerMin;
+      const height = Math.max(14, (b.duration || 30) * pxPerMin - 1);
+      const colWidth = dayWidth / b.totalCols;
+      const left = margin + timeGutter + dayIdx * dayWidth + b.col * colWidth + 1;
+      const width = colWidth - 2;
+
+      let r = 13, g = 148, bl = 136;
+      if (b.type === 'individual') {
+        const hex = (b.color || '#7c3aed').replace('#', '');
+        r = parseInt(hex.substr(0, 2), 16);
+        g = parseInt(hex.substr(2, 2), 16);
+        bl = parseInt(hex.substr(4, 2), 16);
+      } else if (b.type === 'life') {
+        r = 245; g = 158; bl = 11;
+      }
+      doc.setFillColor(r, g, bl);
+      doc.roundedRect(left, top, width, height, 2, 2, 'F');
+      doc.setTextColor(255); doc.setFontSize(7); doc.setFont(undefined, 'bold');
+      const title = (b.text || '').substring(0, Math.max(8, Math.floor(width / 4.5)));
+      doc.text(title, left + 3, top + 9);
+      doc.setFont(undefined, 'normal'); doc.setFontSize(6);
+      doc.text(`${b.start || ''} · ${b.duration || 30}m`, left + 3, top + 17);
+    });
+  });
+
+  doc.save(`${viewTitle}-Weekly-Rhythm.pdf`);
+};
+
+// Academic calendar (simplified)
+function renderAcademicCalendar() {
+  const container = document.getElementById('academic-calendar');
+  if (!container) return;
+  const year = parseInt(document.getElementById('academic-year').value) || 2026;
+  const filter = document.getElementById('academic-student-filter').value;
+
+  const holidays = [
+    { date: `${year}-09-07`, name: 'Labor Day', type: 'holiday' },
+    { date: `${year}-10-12`, name: 'Columbus Day / Indigenous Peoples’ Day', type: 'holiday' },
+    { date: `${year}-11-11`, name: 'Veterans Day', type: 'holiday' },
+    { date: `${year}-11-26`, name: 'Thanksgiving', type: 'holiday' },
+    { date: `${year}-11-27`, name: 'Day after Thanksgiving', type: 'holiday' },
+    { date: `${year}-12-24`, name: 'Christmas Eve', type: 'holiday' },
+    { date: `${year}-12-25`, name: 'Christmas Day', type: 'holiday' },
+    { date: `${year+1}-01-01`, name: 'New Year’s Day', type: 'holiday' },
+    { date: `${year+1}-01-19`, name: 'Martin Luther King Jr. Day', type: 'holiday' },
+    { date: `${year+1}-02-16`, name: 'Presidents’ Day', type: 'holiday' },
+    { date: `${year+1}-04-03`, name: 'Good Friday (approx.)', type: 'holiday' },
+    { date: `${year+1}-05-25`, name: 'Memorial Day', type: 'holiday' },
+    { date: `${year+1}-07-04`, name: 'Independence Day', type: 'holiday' }
+  ];
+
+  const milestones = [
+    { date: `${year}-09-15`, name: 'First progress check / portfolio review', type: 'milestone', student: 'all' },
+    { date: `${year}-10-31`, name: 'End of 1st quarter / mid-term notes', type: 'milestone', student: 'all' },
+    { date: `${year}-12-18`, name: 'End of Fall semester / report cards', type: 'milestone', student: 'all' },
+    { date: `${year+1}-01-12`, name: 'Spring semester begins', type: 'milestone', student: 'all' },
+    { date: `${year+1}-03-13`, name: 'End of 3rd quarter', type: 'milestone', student: 'all' },
+    { date: `${year+1}-05-15`, name: 'Year-end evaluations / transcripts', type: 'milestone', student: 'all' },
+    { date: `${year+1}-06-01`, name: 'Summer semester begins', type: 'milestone', student: 'all' },
+    { date: `${year+1}-07-31`, name: 'Summer semester ends', type: 'milestone', student: 'all' }
+  ];
+
+  state.children.forEach(child => {
+    if (child.age >= 14) {
+      milestones.push({ date: `${year+1}-03-01`, name: `${child.name}: College planning / dual-enrollment check`, type: 'milestone', student: child.name });
+      milestones.push({ date: `${year+1}-05-01`, name: `${child.name}: High-school credit review`, type: 'milestone', student: child.name });
+    } else if (child.age >= 8) {
+      milestones.push({ date: `${year}-10-15`, name: `${child.name}: Math/reading benchmark`, type: 'milestone', student: child.name });
+    }
+  });
+
+  const events = [...holidays, ...milestones, ...(state.academicEvents || [])].filter(e => {
+    if (filter === 'all') return true;
+    return e.student === 'all' || e.student === filter || e.type === 'holiday';
+  });
+
+  // Semester buckets: Fall (Aug–Dec), Spring (Jan–May), Summer (Jun–Jul)
+  const semesters = {
+    Fall: { label: `Fall ${year}`, events: [] },
+    Spring: { label: `Spring ${year + 1}`, events: [] },
+    Summer: { label: `Summer ${year + 1}`, events: [] }
+  };
+
+  events.forEach(e => {
+    const d = new Date(e.date + 'T12:00:00');
+    const m = d.getMonth(); // 0 = Jan
+    let sem = 'Spring';
+    if (m >= 7 && m <= 11) sem = 'Fall';       // Aug–Dec
+    else if (m >= 5 && m <= 6) sem = 'Summer'; // Jun–Jul
+    semesters[sem].events.push({ ...e, day: d.getDate(), monthName: d.toLocaleString('default', { month: 'long' }), sortKey: d.getTime() });
+  });
+
+  let html = '<div class="space-y-8">';
+  ['Fall', 'Spring', 'Summer'].forEach(sem => {
+    const data = semesters[sem];
+    if (!data.events.length) return;
+    html += `<div>
+      <h3 class="font-semibold text-teal-800 mb-3 text-lg">${data.label} Semester</h3>`;
+    // Group by month within semester (preserve chronological order)
+    const byMonth = {};
+    const monthOrder = [];
+    data.events.forEach(ev => {
+      if (!byMonth[ev.monthName]) {
+        byMonth[ev.monthName] = [];
+        monthOrder.push(ev.monthName);
+      }
+      byMonth[ev.monthName].push(ev);
+    });
+    // Sort monthOrder by the earliest sortKey in each month
+    monthOrder.sort((a, b) => {
+      const aMin = Math.min(...byMonth[a].map(e => e.sortKey));
+      const bMin = Math.min(...byMonth[b].map(e => e.sortKey));
+      return aMin - bMin;
+    });
+    monthOrder.forEach(month => {
+      html += `<div class="mb-4"><div class="text-sm font-medium text-stone-600 mb-1">${month}</div><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">`;
+      byMonth[month].sort((a, b) => a.day - b.day).forEach(ev => {
+        let borderColor = '#0d9488', bg = '#f0fdfa';
+        if (ev.type === 'holiday') { borderColor = '#f59e0b'; bg = '#fffbeb'; }
+        else if (ev.student && ev.student !== 'all') {
+          const child = state.children.find(c => c.name === ev.student);
+          if (child?.color) { borderColor = child.color; bg = child.color + '18'; }
+        }
+        const studentTag = ev.student && ev.student !== 'all' ? ` · ${ev.student}` : '';
+        html += `<div class="text-sm p-2 rounded border-l-4 ${ev.id ? 'cursor-pointer hover:opacity-80' : ''}" style="border-left-color: ${borderColor}; background-color: ${bg};" ${ev.id ? `data-acad-id="${ev.id}"` : ''}><span class="font-medium">${ev.day}</span> ${ev.name}${studentTag}</div>`;
+      });
+      html += `</div></div>`;
+    });
+    html += `</div>`;
+  });
+  html += '</div>';
+  container.innerHTML = html || '<p class="text-stone-400 text-sm">No events for the selected view.</p>';
+}
+document.getElementById('academic-student-filter').onchange = renderAcademicCalendar;
+document.getElementById('academic-year').onchange = renderAcademicCalendar;
+
+let editingAcadId = null;
+
+document.getElementById('add-academic-event').onclick = () => {
+  editingAcadId = null;
+  document.getElementById('acad-title').value = '';
+  document.getElementById('acad-date').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('acad-type').value = 'milestone';
+  const sel = document.getElementById('acad-student');
+  sel.innerHTML = '<option value="all">All students</option>' + state.children.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+  document.getElementById('delete-acad').classList.add('hidden');
+  document.getElementById('academic-event-modal').classList.remove('hidden');
+};
+
+document.getElementById('academic-calendar').addEventListener('click', e => {
+  const el = e.target.closest('[data-acad-id]');
+  if (!el) return;
+  const id = Number(el.dataset.acadId);
+  const ev = (state.academicEvents || []).find(x => x.id === id);
+  if (!ev) return;
+  editingAcadId = id;
+  document.getElementById('acad-title').value = ev.name || '';
+  document.getElementById('acad-date').value = ev.date || '';
+  document.getElementById('acad-type').value = ev.type || 'milestone';
+  const sel = document.getElementById('acad-student');
+  sel.innerHTML = '<option value="all">All students</option>' + state.children.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+  sel.value = ev.student || 'all';
+  document.getElementById('delete-acad').classList.remove('hidden');
+  document.getElementById('academic-event-modal').classList.remove('hidden');
+});
+
+document.getElementById('cancel-acad').onclick = () => document.getElementById('academic-event-modal').classList.add('hidden');
+
+document.getElementById('save-acad').onclick = () => {
+  const title = document.getElementById('acad-title').value.trim();
+  const date = document.getElementById('acad-date').value;
+  if (!title || !date) return alert('Name and date are required');
+  if (!state.academicEvents) state.academicEvents = [];
+  const data = {
+    date,
+    name: title,
+    type: document.getElementById('acad-type').value,
+    student: document.getElementById('acad-student').value
+  };
+  if (editingAcadId) {
+    const i = state.academicEvents.findIndex(x => x.id === editingAcadId);
+    if (i >= 0) state.academicEvents[i] = { ...state.academicEvents[i], ...data };
+  } else {
+    state.academicEvents.push({ id: Date.now(), ...data });
+  }
+  document.getElementById('academic-event-modal').classList.add('hidden');
+  save();
+  renderAcademicCalendar();
+};
+
+document.getElementById('delete-acad').onclick = () => {
+  if (!editingAcadId) return;
+  state.academicEvents = (state.academicEvents || []).filter(x => x.id !== editingAcadId);
+  document.getElementById('academic-event-modal').classList.add('hidden');
+  save();
+  renderAcademicCalendar();
+};
+
+// ========== CURRICULUM FIT ADVISOR ==========
+const ADVISOR_CURRICULA = [
+  { name: 'Memoria Press', philosophy: 'classical', faith: 'christian', budget: 'mid', time: 'low', multi: true, ages: [5, 14], note: 'Complete open-and-go classical packages. Strong Latin.' },
+  { name: 'Classical Conversations', philosophy: 'classical', faith: 'christian', budget: 'mid', time: 'mid', multi: true, ages: [4, 18], note: 'Community-based memory cycles. Good for multi-age.' },
+  { name: 'Ambleside Online', philosophy: 'charlotte', faith: 'christian', budget: 'low', time: 'mid', multi: true, ages: [6, 18], note: 'Free living-book curriculum. Excellent multi-age support.' },
+  { name: 'Simply Charlotte Mason', philosophy: 'charlotte', faith: 'christian', budget: 'mid', time: 'mid', multi: true, ages: [5, 18], note: 'Guided CM materials with clear combining advice.' },
+  { name: 'Math-U-See', philosophy: 'eclectic', faith: 'any', budget: 'mid', time: 'low', multi: false, ages: [4, 18], note: 'Mastery math with manipulatives. Place by level.' },
+  { name: 'Sonlight', philosophy: 'eclectic', faith: 'christian', budget: 'high', time: 'mid', multi: true, ages: [4, 18], note: 'Literature-based. Shared couch + individual table subjects.' },
+  { name: 'Khan Academy + Library', philosophy: 'eclectic', faith: 'secular', budget: 'low', time: 'low', multi: true, ages: [5, 18], note: 'Free skill practice + interest-led reading.' }
+];
+function advisorScore(c, prefs) {
+  let s = 0;
+  if (c.philosophy === prefs.philosophy || prefs.philosophy === 'eclectic') s += 3;
+  if (c.faith === prefs.faith || c.faith === 'any' || prefs.faith === 'any') s += 2;
+  if (c.budget === prefs.budget || prefs.budget === 'high' || (prefs.budget === 'low' && c.budget === 'low')) s += 1;
+  if (c.time === prefs.time || prefs.time === 'mid') s += 1;
+  if (prefs.multichild === 'yes' && c.multi) s += 2;
+  if (prefs.age >= c.ages[0] && prefs.age <= c.ages[1]) s += 1;
+  return s;
+}
+document.getElementById('advise').onclick = () => {
+  const prefs = { philosophy: document.getElementById('advisor-philosophy').value, faith: document.getElementById('advisor-faith').value, age: parseInt(document.getElementById('advisor-age').value) || 10, budget: document.getElementById('advisor-budget').value, time: document.getElementById('advisor-time').value, multichild: document.getElementById('advisor-multichild').value };
+  const ranked = ADVISOR_CURRICULA.map(c => ({ ...c, score: advisorScore(c, prefs) })).filter(c => c.score >= 3).sort((a, b) => b.score - a.score).slice(0, 5);
+  document.getElementById('advisor-results').innerHTML = ranked.map(c => `
+    <div class="fit-card bg-white rounded-xl border border-stone-200 p-4">
+      <div class="flex justify-between items-start">
+        <div><div class="font-semibold text-teal-800">${c.name}</div><div class="text-xs text-stone-500 mt-0.5">${c.philosophy} · ${c.faith}</div><p class="text-sm text-stone-600 mt-2">${c.note}</p></div>
+        <span class="text-xs font-medium bg-teal-50 text-teal-700 px-2 py-1 rounded">${c.score}/8</span>
+      </div>
+    </div>
+  `).join('') || '<p class="text-stone-500 text-sm">No strong matches. Try adjusting preferences.</p>';
+};
+
+// ========== PORTFOLIO & COMPLIANCE ==========
+const STATE_REQUIREMENTS = {
+  TX: { name: 'Texas', level: 'Low', source: 'https://hslda.org/legal/texas', items: [{ id: 'records', label: 'Keep basic records of instruction', required: true }] },
+  FL: { name: 'Florida', level: 'Moderate', source: 'https://hslda.org/legal/florida', items: [{ id: 'notice', label: 'File Notice of Intent with district', required: true }, { id: 'portfolio', label: 'Maintain portfolio for 2 years', required: true }, { id: 'eval', label: 'Annual educational evaluation', required: true }] },
+  GA: { name: 'Georgia', level: 'Moderate', source: 'https://hslda.org/legal/georgia', items: [{ id: 'notice', label: 'Declaration of Intent to state DOE', required: true }, { id: 'days', label: '180 days / 4.5 hours per day', required: true }, { id: 'test', label: 'Standardized test every 3 years', required: true }] },
+  NC: { name: 'North Carolina', level: 'Moderate', source: 'https://hslda.org/legal/north-carolina', items: [{ id: 'notice', label: 'Notice of Intent to DNPE', required: true }, { id: 'test', label: 'Annual nationally standardized test', required: true }] },
+  AL: { name: 'Alabama', level: 'Low', source: 'https://hslda.org/legal/alabama', items: [{ id: 'notice', label: 'Enrollment form with local superintendent', required: true }] },
+  PA: { name: 'Pennsylvania', level: 'High', source: 'https://hslda.org/legal/pennsylvania', items: [{ id: 'affidavit', label: 'Annual notarized affidavit by Aug 1', required: true }, { id: 'portfolio', label: 'Portfolio reviewed by evaluator', required: true }] },
+  NY: { name: 'New York', level: 'High', source: 'https://hslda.org/legal/new-york', items: [{ id: 'ihp', label: 'Individualized Home Instruction Plan', required: true }, { id: 'quarterly', label: 'Quarterly reports', required: true }] },
+  CA: { name: 'California', level: 'Low', source: 'https://hslda.org/legal/california', items: [{ id: 'records', label: 'Attendance and course of study records', required: true }] },
+  VA: { name: 'Virginia', level: 'Moderate', source: 'https://hslda.org/legal/virginia', items: [{ id: 'notice', label: 'Notice of intent by Aug 15', required: true }, { id: 'eval', label: 'Annual evidence of progress', required: true }] }
+};
+function renderCompliance() {
+  const req = STATE_REQUIREMENTS[state.stateCode];
+  const dash = document.getElementById('compliance-dashboard');
+  if (!req) { dash.innerHTML = '<p class="text-sm text-stone-400">Select a state.</p>'; return; }
+  document.getElementById('state-summary').innerHTML = `<div class="font-medium">${req.name} — ${req.level} regulation</div>${req.source ? `<a href="${req.source}" target="_blank" class="text-xs font-medium text-teal-700 underline mt-1 inline-block">View official summary →</a>` : ''}`;
+  dash.innerHTML = req.items.map(item => {
+    const done = state.completed[state.stateCode + '-' + item.id];
+    return `<div class="p-3 rounded-lg border ${done ? 'req-complete' : 'border-stone-200 bg-white'}"><label class="flex items-start gap-2 text-sm cursor-pointer"><input type="checkbox" class="req-cb mt-0.5" data-key="${state.stateCode}-${item.id}" ${done ? 'checked' : ''}><span>${item.label}${item.required ? ' <span class="text-red-500 text-xs">*</span>' : ''} ${req.source ? `<a href="${req.source}" target="_blank" class="text-xs font-medium text-teal-700 underline ml-2">[source]</a>` : ''}</span></label></div>`;
+  }).join('');
+}
+document.getElementById('state-select').onchange = e => { state.stateCode = e.target.value; save(); renderCompliance(); };
+document.getElementById('compliance-dashboard').addEventListener('change', e => {
+  const cb = e.target.closest('.req-cb');
+  if (!cb) return;
+  state.completed[cb.dataset.key] = cb.checked;
+  save(); renderCompliance();
+});
+function inferSubject(title) {
+  const t = (title || '').toLowerCase();
+  if (t.includes('math')) return 'Math';
+  if (t.includes('writing') || t.includes('language') || t.includes('grammar') || t.includes('copywork') || t.includes('narration')) return 'Language Arts';
+  if (t.includes('history') || t.includes('timeline')) return 'History';
+  if (t.includes('science') || t.includes('nature')) return 'Science';
+  if (t.includes('reading') || t.includes('book')) return 'Reading';
+  return 'Other';
+}
+
+const ACADEMIC_STANDARDS = ['Math', 'Language Arts', 'Reading', 'History', 'Science'];
+
+function renderProgress() {
+  const container = document.getElementById('progress-overview');
+  if (!container) return;
+  if (!state.children.length) {
+    container.innerHTML = '<p class="text-sm text-stone-400">Add children in the Rhythm Planner to track progress.</p>';
+    return;
+  }
+  container.innerHTML = state.children.map(child => {
+    const childEntries = state.entries.filter(e => e.child === child.name);
+    const counts = {};
+    ACADEMIC_STANDARDS.forEach(s => counts[s] = 0);
+    childEntries.forEach(e => { if (counts[e.subject] !== undefined) counts[e.subject]++; });
+    const gaps = ACADEMIC_STANDARDS.filter(s => counts[s] === 0);
+    const covered = ACADEMIC_STANDARDS.filter(s => counts[s] > 0);
+    return `
+      <div class="bg-white rounded-xl border border-stone-200 p-4">
+        <div class="flex items-center gap-2 mb-3">
+          <span class="w-3 h-3 rounded-full" style="background:${child.color || '#7c3aed'}"></span>
+          <span class="font-medium">${child.name}</span>
+          <span class="text-xs text-stone-400">${childEntries.length} evidence items</span>
+        </div>
+        <div class="flex flex-wrap gap-2 mb-3">
+          ${ACADEMIC_STANDARDS.map(s => {
+            const n = counts[s];
+            const bg = n === 0 ? 'bg-red-50 text-red-700 border-red-200' : n < 3 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-teal-50 text-teal-700 border-teal-200';
+            return `<span class="text-xs px-2 py-1 rounded border ${bg}">${s}: ${n}</span>`;
+          }).join('')}
+        </div>
+        ${gaps.length ? `<div class="text-xs text-red-600">Gaps: ${gaps.join(', ')}</div>` : '<div class="text-xs text-teal-600">All core areas have at least one evidence item.</div>'}
+      </div>
+    `;
+  }).join('');
+}
+
+function renderPortfolio() {
+  const childFilter = document.getElementById('filter-child').value;
+  const subjectFilter = document.getElementById('filter-subject').value;
+  let entries = state.entries.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  if (childFilter !== 'all') entries = entries.filter(e => e.child === childFilter);
+  if (subjectFilter !== 'all') entries = entries.filter(e => e.subject === subjectFilter);
+  document.getElementById('portfolio-list').innerHTML = entries.map(e => `
+    <div class="entry-card bg-white rounded-lg border border-stone-200 p-4">
+      <div class="flex justify-between"><div><div class="font-medium">${e.title}</div><div class="text-xs text-stone-500 mt-1">${e.child} · ${e.subject} · ${e.date}</div>${e.notes ? `<div class="text-sm text-stone-600 mt-2">${e.notes}</div>` : ''}</div>
+      <button class="remove-entry text-stone-400 hover:text-red-500 text-xs" data-id="${e.id}">Remove</button></div>
+    </div>
+  `).join('') || '<p class="text-stone-400 text-sm">No evidence yet.</p>';
+}
+function updateFilters() {
+  const childSel = document.getElementById('filter-child');
+  const entryChild = document.getElementById('entry-child');
+  const cur = childSel.value;
+  childSel.innerHTML = '<option value="all">All children</option>' + state.children.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+  entryChild.innerHTML = state.children.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+  if ([...childSel.options].some(o => o.value === cur)) childSel.value = cur;
+}
+document.getElementById('add-entry').onclick = () => {
+  document.getElementById('entry-title').value = '';
+  document.getElementById('entry-notes').value = '';
+  document.getElementById('entry-date').value = new Date().toISOString().slice(0, 10);
+  updateFilters();
+  document.getElementById('entry-modal').classList.remove('hidden');
+};
+document.getElementById('cancel-entry').onclick = () => document.getElementById('entry-modal').classList.add('hidden');
+document.getElementById('save-entry').onclick = () => {
+  const title = document.getElementById('entry-title').value.trim();
+  if (!title) return alert('Title required');
+  state.entries.push({ id: Date.now(), title, child: document.getElementById('entry-child').value, subject: document.getElementById('entry-subject').value, date: document.getElementById('entry-date').value, notes: document.getElementById('entry-notes').value.trim() });
+  document.getElementById('entry-modal').classList.add('hidden');
+  save(); renderPortfolio(); renderProgress(); updateFilters();
+};
+document.getElementById('portfolio-list').addEventListener('click', e => {
+  const btn = e.target.closest('.remove-entry');
+  if (!btn) return;
+  state.entries = state.entries.filter(en => en.id !== Number(btn.dataset.id));
+  save(); renderPortfolio(); renderProgress();
+});
+document.getElementById('filter-child').onchange = renderPortfolio;
+document.getElementById('filter-subject').onchange = renderPortfolio;
+
+// Init
+load();
+</script>
+</body>
+</html>
