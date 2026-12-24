@@ -2,7 +2,7 @@
   "name": "Homeschool Rhythm Suite",
   "short_name": "Rhythm Suite",
   "description": "Multi-child homeschool planner with curriculum fit and portfolio",
-  "start_url": "./homeschool-rhythm-suite.html",
+  "start_url": "/Homeschool-Rhythm-Suite/homeschool-rhythm-suite.html",
   "display": "standalone",
   "background_color": "#fafaf9",
   "theme_color": "#0d9488",
